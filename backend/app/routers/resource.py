@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
 from app.services import service_for
+from app.services.base import coerce_entry_id
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
@@ -47,8 +48,23 @@ def export_entries(
     request: Request,
     keyword: str | None = Query(default=None),
     status: str | None = Query(default=None),
+    handover_id: str | None = Query(default=None),
+    handover: str | None = Query(default=None),
 ) -> StreamingResponse:
     service = require_service(module)
+    # 土检交接 CSV 也可经原导出入口按交接范围取（表头为交接冻结旧表头）。
+    handover_ref = handover_id or handover
+    if module == "soil_test" and handover_ref:
+        from app.services.soil_handover import soil_handover_service
+
+        handover_doc = soil_handover_service.get_handover(handover_ref)
+        if handover_doc is None:
+            raise HTTPException(status_code=404, detail=f"土检交接单 {handover_ref} 不存在")
+        content, filename = soil_handover_service.render_csv(handover_doc)
+        return StreamingResponse(
+            iter([content]), media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     filters = {
         key: value.strip()
         for key, value in request.query_params.items()
@@ -74,9 +90,9 @@ def export_entries(
 
 
 @router.get("/{module}/{entry_id}", response_model=dict)
-def get_entry(module: str, entry_id: int) -> dict[str, Any]:
+def get_entry(module: str, entry_id: str) -> dict[str, Any]:
     service = require_service(module)
-    entry = service.get_entry(entry_id)
+    entry = service.get_entry(coerce_entry_id(entry_id))
     if entry is None:
         raise HTTPException(status_code=404, detail=f"{service.ENTITY} {entry_id} 不存在或已归档")
     return entry
@@ -92,7 +108,7 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 
 
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
-def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
+def run_action(module: str, entry_id: str, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    entry, message = service.run_action(coerce_entry_id(entry_id), payload.action.strip(), payload)
     return ActionResult(ok=entry is not None, message=message, entry=entry)

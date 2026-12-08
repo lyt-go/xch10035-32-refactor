@@ -251,3 +251,21 @@ h2 {
     max-height: 90dvh;
   }
 }
+
+/* 土检交接入口横幅 */
+.handover-banner {
+  display: block;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #b7dfc4;
+  background: #e8f5ec;
+  color: #176b3a;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-decoration: none;
+}
+.handover-banner:hover {
+  background: #dcf0e3;
+  text-decoration: underline;
+}

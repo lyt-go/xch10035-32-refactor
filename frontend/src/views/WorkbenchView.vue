@@ -1,5 +1,13 @@
 <template>
   <section class="page" :data-module="meta.key">
+    <RouterLink
+      v-if="moduleKey === 'soil_test' || moduleKey === 'fertilizer_plan'"
+      to="/soil-handover"
+      class="handover-banner"
+      data-testid="goto-soil-handover"
+    >
+      土检取样交接：同根区 S44/S45 交接 CSV、有机质更正签收、两班领用回执与施肥方案实际采用核对 →
+    </RouterLink>
     <header class="page-head">
       <div>
         <h2>{{ meta.name }}</h2>
